@@ -1,0 +1,114 @@
+policy_version: "1.1"
+language: "twinBASIC"
+doc_purpose: "Programming Style & Architecture Guide for twinBASIC (Merged)"
+
+overview: >
+  This policy defines how to structure and implement twinBASIC solutions with a
+  focus on maintainability, testability, and clear separation of concerns. It
+  adopts an interfaces-first, command/controller architecture and enforces
+  structured logging, explicit state management, and deterministic execution.
+
+goals:
+  primary:
+    - Produce maintainable, testable software with clear separation of concerns.
+    - Prefer clarity, deterministic behavior, and explicit contracts over cleverness.
+  non_goals:
+    - Over-optimization without evidence.
+    - Implicit magic or hidden side effects.
+
+design_principles:
+  entry_point:
+    rule: "Single entry point named 'Main' in `Module Entry`."
+    targets:
+      exe: "Public Sub Main() in `Module Entry`."
+    composition_root:
+      rule: >
+        `Module Entry.Main` is the sole composition root. All dependency wiring,
+        controller creation, and RunId generation occur here.
+      rationale:
+        - Predictable startup sequence
+        - Easy invocation from buttons or other subs
+        - Reusable and testable startup logic
+    enforcement: "Reject or refactor multiple entry points."
+
+  single_responsibility:
+    rule: "Each class/component must have one coherent responsibility."
+
+  interfaces_first:
+    rule: "Public behavior is defined in `Class I*` interface shells."
+
+  command_pattern:
+    rule: "Controllers orchestrate; Commands perform domain work."
+
+logging_required:
+  rule:
+    - "Structured JSON-lines logging is mandatory."
+    - "Logging failures must never crash the application."
+  format: json_lines
+  fields:
+    - timestamp
+    - level
+    - runId
+    - component
+    - message
+    - context
+  reliability:
+    - "Best-effort only"
+
+error_logging:
+  sink_default:
+    path_template: "%LOCALAPPDATA%/client_accounting/logs/application.log"
+    open_mode: append
+  levels: [DEBUG, INFO, WARN, ERROR]
+  timestamp_format: "yyyy-mm-dd\\Thh:nn:ss"
+  twinbasic:
+    guid_generation: "CreateObject('Scriptlet.TypeLib').GUID (strip braces)"
+
+state_management:
+  this_pattern:
+    mandatory: true
+    pattern:
+      - "Each class defines Private UDT T<ClassName>."
+      - "Each class defines module-level variable `this As T<ClassName>`."
+    naming:
+      state_variable: "this"
+      notes:
+        - "The `this` variable must never be prefixed."
+  initialization:
+    preferred:
+      constructor: "Public Sub New(...)"
+    class_initialize:
+      rule:
+        - "Hardcoded internal state is initialized in Class_Initialize."
+
+naming:
+  casing:
+    methods_functions: PascalCase
+    classes_interfaces: PascalCase
+    constants: UPPER_SNAKE_CASE
+  normalization:
+    acronyms:
+      allowed:
+        - JSON
+        - Wsh
+    legacy_interfaces:
+      allowed:
+        - IJSONadapter
+    services:
+      suffix: Service
+
+patterns:
+  preferred:
+    - Command
+    - Controller
+    - Adapter
+    - Factory
+    - Strategy
+  avoid:
+    - God objects
+    - Global mutable state
+
+prohibited:
+  - "Hidden globals for dependencies."
+  - "Console-only error reporting."
+  - "Breaking published interface IIDs."

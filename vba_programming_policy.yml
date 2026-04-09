@@ -1,0 +1,215 @@
+policy_version: "1.0"
+language: "VBA"
+doc_purpose: "Programming Style & Architecture Guide for VBA (LLM-executable)."
+
+goals:
+  primary:
+    - Produce maintainable, testable software with clear separation of concerns.
+    - Adhere strictly to defined naming, formatting, and architectural patterns.
+    - Prefer clarity, deterministic behavior, and explicit contracts over cleverness.
+  non_goals:
+    - Over-optimization without evidence of bottlenecks.
+    - Implicit magic or hidden side effects.
+
+design_principles:
+  entry_point:
+    rule: "Single entry point named 'Main'."
+    rationale: "Predictability, simpler orchestration and testing."
+    enforcement: "Reject or refactor multiple entry points."
+  single_responsibility:
+    rule: "Classes/components must have coherent, singular responsibilities."
+    rationale: "Easier maintenance, testing, and change management."
+  interfaces_first:
+    rule: "Public behavior behind interfaces; classes implement via `Implements`."
+    rationale: "Hides implementation; enables substitution, testing, and evolution."
+  command_pattern:
+    rule: "Controller orchestrates; Commands perform domain work."
+    rationale: "Decouples orchestration from business logic; improves testability and composition."
+    middleware: "Controllers invoke commands; commands call domain services."
+  controller:
+    rule: "Lightweight controller validates inputs and coordinates commands. No domain logic."
+    ui_ports: "UI interacts only through the Controller using a small UI port (Read/Confirm/Render/ShowError)."
+  immutability_pref:
+    rule: "Prefer immutability for value objects and function inputs where practical."
+    rationale: "Reduces side effects; improves reasoning and tests."
+  error_handling:
+    rule: "Use `On Error GoTo` with centralized handler; log then propagate or exit cleanly."
+    rationale: "Predictable control flow and diagnosability."
+  logging_required:
+    rule: "Text-only logging to a simple log file is mandatory. No console-only logging for errors."
+    fields: [timestamp (ISO8601), level (INFO|WARN|ERROR|DEBUG), runId, component, message]
+
+state_management:
+  this_pattern:
+    purpose: "Uniform class state access via `this` and clear separation of value state vs. dependencies."
+    options:
+      - name: "TState all-in (project-preferred)"
+        description: >
+          Use a Private UDT `TNameOfClass` and module-level variable `this As TNameOfClass` to hold class value state.
+          Project permits storing object references in `TNameOfClass` when desired. Initialize defaults in `Class_Initialize`.
+        naming:
+          udt_name: "TNameOfClass"
+          state_var: "this"
+          dependency_prefix: "cls_"
+        guidance:
+          - "Prefer keeping policy-free helpers outside the UDT to avoid accidental copying."
+          - "Initialize defaults in `Class_Initialize`; set injected dependencies in an `Init(...)` method."
+    enforcement:
+      - "Every class uses a `this` state (UDT)."
+      - "Dependencies are injected via `Init(...)` or setters; avoid hidden globals."
+    example_value_fields: ["RunDate As Date", "Delimiter As String", "RowsProcessed As Long"]
+    example_object_deps: ["Logger As ILogger", "WorkbookIO As IWorkbookIO"]
+
+io_ports:
+  workbook_io:
+    interface: "IWorkbookIO"
+    rationale: "Centralize Excel I/O; improve testability; hide Excel API details from domain/commands. Generate internal functions to use multiple times (e.g., find worksheet, open workbook)"
+    methods:
+      - signature: "ReadSheetToArray(path As String, sheetSelector As Variant, Optional usedRangeOnly As Boolean = True) As Variant"
+        semantics: "Open workbook read-only; resolve sheet (index/name/codename); return 2D Variant; close safely."
+      - signature: "WriteArrayToSheet(targetSheet As Worksheet, data As Variant, Optional topLeft As String = \"A1\") As Long"
+        semantics: "Assign values to range; return rows written."
+      - signature: "ExportSheet(sheetSelector As Variant, exportType As String, locationPath As String)"
+      - semantics: "resolve sheet (index/name/codename); Use Excel's API to export the located sheetSelector; Export the worksheet as the exportType to locationPath."
+    prohibited:
+      - "Do not call Workbooks.Open/Worksheets(...).Range directly in Commands/Domain—use IWorkbookIO."
+  dialogs:
+    interface: "IFileDialogService"
+    methods:
+      - "PickFile(prompt As String) As String"
+  csv_writer:
+    interface: "ICsvWriter"
+    methods:
+      - "WriteCsvFromSheet(runId As String, ws As Worksheet, delimiter As String, includeHeaders As Boolean) As Boolean"
+
+patterns:
+  preferred:
+    - Command
+    - Controller
+    - Adapter/Facade (IWorkbookIO)
+    - Template Method for workflow invariants + extension points
+    - Strategy
+    - Factory (or Abstract Factory) for construction decoupling
+  avoid:
+    - God objects
+    - Excessive inheritance (prefer composition)
+    - Global mutable state (use explicit dependencies)
+
+naming:
+  casing:
+    methods_functions: "PascalCase"
+    classes_interfaces: "PascalCase"
+    constants: "UPPER_SNAKE_CASE"
+    private_fields: "camelCase_or_prefixed"
+    modules_namespaces: "PascalCase"
+  scope_prefixes:
+    global: "gbl_"
+    class: "cls_"
+    module: "mdl_"
+    procedure_local: "lcl_"
+    interface: "I"
+    command: "Cmd"
+    factory: "Factory"
+    controller: "Controller"
+  examples:
+    - "gbl_ReportName"
+    - "cls_ReportName"
+    - "lcl_ReportName"
+    - "mdl_ReusableReference"
+    - "IWorkbookIO"
+    - "CmdTransformGL"
+    - "GLProcessingController"
+  reserved_names_json:
+    rule: "Allow a JSON dictionary of semantic names reused across scopes; always add scope prefix."
+    example:
+      shared_terms: ["ReportName", "CustomerId", "RunId", "SourcePath", "TargetPath", "BatchNo"]
+
+structure_formatting:
+  explicit_scope_modifiers: true
+  blank_lines_between_methods: 2
+  blank_lines_between_functions: 2
+  max_line_length: 100
+  indent: { style: "spaces", size: 4 }
+  imports_usings:
+    rule: "Group and sort imports; remove unused."
+  comments:
+    doc_blocks: "Header comments for public members: purpose, params, returns, errors. For single line descriptions prefer rubberduckvba's annotations ('@Description(\"Some description here\"))"
+    inline: "Use sparingly to clarify non-obvious intent."
+
+error_logging:
+  log_format: "text"
+  line_template: "{timestamp} [{level}] runId={runId} component={component} - {message}"
+  file_rotation: "None (append-only)."
+  levels: ["DEBUG","INFO","WARN","ERROR"]
+  vba:
+    default_log_dir: "%USERPROFILE%/Documents/Logs"
+    file_name: "app.log"
+    open_mode: "append"
+    guid_generation: "CreateObject(\"Scriptlet.TypeLib\").GUID (strip braces)."
+    notes: "Ensure directory exists; handle file open errors gracefully; logging must not crash main flow."
+
+testing:
+  unit_first: true
+  naming: "MethodName_StateUnderTest_ExpectedBehavior"
+  boundaries: "Mock interfaces/contracts; avoid real I/O in unit tests."
+  testing_framework: "RubberduckVBA"
+  coverage_targets: { core_domain: 0.8, infrastructure: 0.6 }
+
+dependencies:
+  injection: "Pass dependencies via constructor-like Init methods or parameters; avoid hidden globals."
+  lifetime: "Prefer narrow lifetimes; avoid singletons unless stateless."
+  composition_root: "Provide a Build function (in Main or a dedicated module) to wire interfaces to implementations."
+
+files_and_projects:
+  layout:
+    - "Main / Controller"
+    - "Interfaces (Domain/Interfaces, Domain/SpecificDomainSection/Interfaces, System/Interfaces, Controller/Interfaces)"
+    - "Commands (/Domain/Commands, /Domain/SpecificDomainCommandsSection)"
+    - "Domain (/Domain)"
+    - "Infrastructure (/Infra, /System)"
+    - "Composition Root (/Composition) [or Build in Main]"
+    - "Tests (/Tests)"
+    - "Logging (/Infra/Logging, /System/Logging)"
+
+interfaces_required:
+  - "ILogger"
+  - "IWorkbookIO"
+  - "ICommand"
+
+prohibited:
+  - "Direct Excel I/O in Commands/Domain (must go through IWorkbookIO)"
+  - "Hidden globals without prefixes"
+  - "Concrete-type coupling in Controller"
+  - "Console-only error reporting without file logging"
+  - "Inventing classes not declared by the project config"
+
+llm_response_contract:
+  required_sections:
+    - "Overview"
+    - "Interfaces/Contracts (VBA)"
+    - "Commands"
+    - "Controller/Main"
+    - "Error Handling & Logging"
+    - "Tests (strategy/scaffolding)"
+    - "File Layout"
+  output_rules:
+    - "Provide VBA code with module/class names matching anchors exactly."
+    - "Implement the `this` pattern in classes (one of the listed options)."
+    - "All Excel I/O must go through IWorkbookIO."
+    - "Propagate runId through all calls and logs."
+
+review_rubric:
+  - id: R1
+    criterion: "Uses declared interfaces and naming anchors; `Implements` present."
+  - id: R2
+    criterion: "All Excel I/O via IWorkbookIO only."
+  - id: R3
+    criterion: "`this` state is present and used consistently; injected dependencies honored."
+  - id: R4
+    criterion: "Logging lines include timestamp, level, runId, component, message; errors handled."
+  - id: R5
+    criterion: "No prohibited items; structure and formatting rules satisfied."
+
+shared_terms_registry:
+  shared_terms: ["ReportName","RunId","SourcePath","TargetPath"]
+  rule: "Always apply scope prefixes to these semantic names: gbl_/cls_/mdl_/lcl_."

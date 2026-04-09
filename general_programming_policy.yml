@@ -1,0 +1,332 @@
+policy_version: "1.0"
+
+goals:
+  primary:
+    - >-
+      Produce maintainable, testable software with clear separation of
+      concerns.
+    - >-
+      Adhere strictly to the defined naming, formatting, and architectural
+      patterns.
+    - >-
+      Prefer clarity, deterministic behavior, and explicit contracts over
+      cleverness.
+  non_goals:
+    - Over-optimization without evidence of bottlenecks.
+    - Implicit magic or hidden side effects.
+
+design_principles:
+  entry_point:
+    rule: Single entry point named 'Main'.
+    rationale: >-
+      Predictability, simpler orchestration and testing.
+    enforcement: Reject or refactor multiple entry points.
+
+  single_responsibility:
+    rule: >-
+      Classes/components must have coherent, singular responsibilities.
+    rationale: >-
+      Easier maintenance, testing, and change management.
+
+  interfaces_first:
+    rule: >-
+      VBA: Interact via interfaces (`Implements`). PowerShell: interfaces are
+      optional; prefer functional composition; use abstract base classes only
+      when polymorphism is needed.
+    rationale: >-
+      Hides implementation; enables substitution, testing, and evolution.
+
+  command_pattern:
+    rule: >-
+      Separate Controller/Main from domain work using the Command pattern (or
+      equivalent).
+    rationale: >-
+      Decouples orchestration from business logic; improves testability and
+      composition.
+    middleware: Controllers invoke commands; commands call domain services.
+
+  controller:
+    rule: >-
+      Keep a lightweight Controller that orchestrates workflow, validates
+      inputs, and coordinates commands. No domain logic in the Controller.
+    ui_ports: >-
+      UI interacts only through the Controller using a small UI port
+      (Read/Confirm/Render/ShowError).
+
+  immutability_pref:
+    rule: >-
+      Prefer immutability for value objects and function inputs where
+      practical.
+    rationale: Reduces side effects; improves reasoning and tests.
+
+  error_handling:
+    rule: >-
+      Fail fast on programmer errors; handle recoverable errors explicitly.
+    rationale: Predictable control flow and diagnosability.
+
+  logging_required:
+    rule: >-
+      Text-only logging to a simple log file is mandatory. No console-only
+      logging for errors.
+    fields:
+      - timestamp (ISO8601)
+      - level (INFO|WARN|ERROR|DEBUG)
+      - runId (correlation id)
+      - component (class/module/function)
+      - message
+
+patterns:
+  preferred:
+    - Command
+    - Strategy
+    - Factory (or Abstract Factory) for construction decoupling
+    - Template Method for workflow invariants + extension points
+    - Adapter/Facade to shield external APIs
+    - Repository/Gateway for persistence/external I/O
+  avoid:
+    - God objects
+    - Excessive inheritance (prefer composition)
+    - Global mutable state (use explicit dependencies)
+
+naming:
+  casing:
+    methods_functions: PascalCase
+    classes_interfaces: PascalCase
+    constants: UPPER_SNAKE_CASE
+    private_fields: camelCase_or_prefixed
+    modules_namespaces: PascalCase
+    powershell_functions: Verb-Noun (PascalCase for both)
+  scope_prefixes:
+    global: gbl_
+    module_or_class: cls_
+    procedure_local: lcl_
+    interface: I
+    command: Cmd
+    factory: Factory
+    controller: Controller
+  examples:
+    - Global: gbl_ReportName
+    - Class scope: cls_ReportName
+    - Local: lcl_ReportName
+    - Interface: IReportParser
+    - Command: CmdParseReport
+    - Controller: ReportController
+  reserved_names_json:
+    rule: >-
+      Allow a JSON dictionary of semantic names reused across scopes; always
+      add scope prefix.
+    example:
+      shared_terms:
+        - ReportName
+        - CustomerId
+        - RunId
+        - SourcePath
+        - TargetPath
+        - BatchNo
+
+structure_formatting:
+  explicit_scope_modifiers: true
+  blank_lines_between_methods: 2
+  blank_lines_between_functions: 2
+  max_line_length: 100
+  indent:
+    style: spaces
+    size: 4
+  imports_usings:
+    rule: Group and sort imports; remove unused.
+  comments:
+    doc_blocks: >-
+      Use language-idiomatic docstrings/header comments for public members:
+      purpose, params, returns, errors.
+    inline: Use sparingly to clarify non-obvious intent.
+
+error_logging:
+  log_format: text
+  line_template: "{timestamp} [{level}] runId={runId} component={component} - {message}"
+  file_rotation: "None (append-only)."
+  levels: [DEBUG, INFO, WARN, ERROR]
+  vba:
+    default_log_dir: "%USERPROFILE%/Documents/Logs"
+    file_name: "app.log"
+    open_mode: append
+    guid_generation: "Helper function (e.g., Scriptlet.TypeLib)."
+    notes: >-
+      Ensure directory exists; create if missing; handle file open errors
+      gracefully.
+  powershell:
+    default_log_dir: "$env:USERPROFILE/Documents/Logs"
+    file_name: "app.log"
+    writer: >-
+      Add-Content or StreamWriter with UTF-8; ensure directory/file exists;
+      append-only
+    run_id: >-
+      Generate at Controller/Main start via [guid]::NewGuid().Guid and pass
+      through calls.
+
+testing:
+  unit_first: true
+  naming: MethodName_StateUnderTest_ExpectedBehavior
+  coverage_targets:
+    core_domain: 0.8
+    infrastructure: 0.6
+  boundaries: >-
+    Mock interfaces/contracts or inject functions/scriptblocks; do not hit
+    real I/O in unit tests.
+  powershell_framework: Pester
+
+dependencies:
+  injection: >-
+    Pass dependencies via constructor/init methods or function parameters;
+    avoid hidden globals.
+  lifetime: >-
+    Prefer narrow lifetimes; avoid singletons unless stateless.
+  composition_root: >-
+    Centralize object/function wiring; select adapters and implementations
+    here.
+
+files_and_projects:
+  layout:
+    - Main / Controller
+    - Interfaces (/Interfaces)
+    - Commands (/Commands)
+    - Domain (/Domain)
+    - Infrastructure (/Infra)
+    - UI (/UI) [optional now; add later]
+    - Composition Root (/Composition)
+    - Tests (/Tests)
+    - Logging (/Infra/Logging)
+
+languages:
+  primary: [VBA, PowerShell]
+  language_specific:
+    VBA:
+      entry_point: "Sub Main()"
+      interfaces: "Use `Implements IInterfaceName` in classes."
+      modules: >-
+        Use standard modules for composition/root; keep globals minimal and
+        prefixed `gbl_`.
+      error_handling: >-
+        Use `On Error GoTo` with centralized handler; log then propagate or
+        exit cleanly.
+      scoping: >-
+        Explicit `Public`/`Private` for all procedures; two blank lines between
+        procedures.
+      variables: >-
+        Use scope prefixes: gbl_/cls_/lcl_; shared term registry honored.
+      logging: >-
+        Logger module writes to text file; mandatory on error paths and
+        recommended for info/debug.
+    PowerShell:
+      entry_point: "function Main { ... } (called at end of script or by the controller/module)."
+      style: >-
+        Prefer functional composition with pure functions; use classes when
+        state or polymorphism helps.
+      polymorphism: >-
+        Use abstract base classes with abstract members (throw in base) if
+        needed; otherwise inject behavior via scriptblocks/function
+        references.
+      interfaces: >-
+        Optional; avoid ceremony. Do not create interface-like types unless
+        polymorphism truly requires it.
+      controller:
+        role: >-
+          Orchestrate workflow, validate inputs, call Commands; no domain
+          logic.
+        headless_mode: >-
+          Default for background scripts; no UI, just logging and return
+          values.
+        ui_ports: >-
+          Optional UI adapter exposing Read/Confirm/Render/ShowError; controller
+          depends on this port only.
+        future_ui: >-
+          Add CLI/TUI/GUI adapter later without changing Commands/Domain;
+          selected in Composition.
+      ui:
+        status: >-
+          Optional now; add later without touching Domain/Commands.
+        adapters:
+          - "CLI (Read-Host/params)"
+          - "TUI (menu/prompt)"
+          - "GUI (WinForms/WPF)"
+        rule: "UI never calls Domain directly; only via Controller."
+      functions_style: "Verb-Noun in PascalCase (e.g., Invoke-ReportParse)."
+      di: >-
+        Inject dependencies via parameters (functions, scriptblocks, or
+        objects). For classes, use constructors.
+      scoping: >-
+        Avoid $global:. Prefer parameters. Use $script: only for static module
+        configuration or initialized constants.
+      error_handling: >-
+        Set-StrictMode -Version Latest; $ErrorActionPreference = 'Stop';
+        try/catch/finally; always log errors.
+      logging:
+        required: true
+        default_log_dir: "$env:USERPROFILE/Documents/Logs"
+        file_name: "app.log"
+        line_template: "{timestamp} [{level}] runId={runId} component={component} - {message}"
+        levels: [DEBUG, INFO, WARN, ERROR]
+        writer: "Add-Content with UTF-8; ensure directory/file exist; append-only"
+      formatting:
+        blank_lines_between_functions: 2
+        max_line_length: 100
+        indent:
+          style: spaces
+          size: 4
+      naming:
+        prefixes:
+          global: gbl_
+          class: cls_
+          local: lcl_
+        examples:
+          - "Function: Invoke-ReportParse"
+          - "Param: [string]$lcl_RunId"
+          - "Field: [string] $cls_ComponentName = 'CmdParseReport'"
+
+llm_response_contract:
+  required_sections:
+    - Overview
+    - Interfaces/Contracts (VBA) / Polymorphism Strategy (PowerShell)
+    - Commands
+    - Controller/Main
+    - Error Handling & Logging
+    - UI Adapters (optional, via ports)
+    - Tests
+    - File Layout
+  prohibited:
+    - Hidden globals without prefixes
+    - Concrete-type coupling in Controller
+    - Unscoped methods
+    - Console-only error reporting without file logging
+  run_id_propagation: >-
+    Generate once at start of Main/Controller and pass through all calls
+    including logging.
+
+review_rubric:
+  1_interfaces: >-
+    VBA: public behavior via interfaces (`Implements`). PowerShell:
+    functional-first or abstract base used only when needed.
+  2_commands: >-
+    Controller invokes commands; commands call domain services; no domain logic
+    in Controller.
+  3_naming: >-
+    PascalCase + prefixes (gbl_/cls_/lcl_); PowerShell functions in Verb-Noun.
+  4_format: >-
+    Explicit scopes; two blank lines between methods/functions; max line
+    length; tidy imports.
+  5_errors_logging: >-
+    Structured error handling; text log lines include timestamp, level, runId,
+    component, message.
+  6_tests: >-
+    Unit tests against interfaces/contracts or injected functions/scriptblocks;
+    no real I/O in unit tests.
+
+shared_terms_registry:
+  shared_terms:
+    - ReportName
+    - CustomerId
+    - RunId
+    - BatchNo
+    - SourcePath
+    - TargetPath
+  rule: >-
+    Always apply scope prefixes to these semantic names: gbl_/cls_/lcl_.
