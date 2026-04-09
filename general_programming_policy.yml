@@ -97,17 +97,11 @@ naming:
     modules_namespaces: PascalCase
     powershell_functions: Verb-Noun (PascalCase for both)
   scope_prefixes:
-    global: gbl_
-    module_or_class: cls_
-    procedure_local: lcl_
     interface: I
     command: Cmd
     factory: Factory
     controller: Controller
   examples:
-    - Global: gbl_ReportName
-    - Class scope: cls_ReportName
-    - Local: lcl_ReportName
     - Interface: IReportParser
     - Command: CmdParseReport
     - Controller: ReportController
@@ -211,8 +205,6 @@ languages:
       scoping: >-
         Explicit `Public`/`Private` for all procedures; two blank lines between
         procedures.
-      variables: >-
-        Use scope prefixes: gbl_/cls_/lcl_; shared term registry honored.
       logging: >-
         Logger module writes to text file; mandatory on error paths and
         recommended for info/debug.
@@ -272,15 +264,6 @@ languages:
         indent:
           style: spaces
           size: 4
-      naming:
-        prefixes:
-          global: gbl_
-          class: cls_
-          local: lcl_
-        examples:
-          - "Function: Invoke-ReportParse"
-          - "Param: [string]$lcl_RunId"
-          - "Field: [string] $cls_ComponentName = 'CmdParseReport'"
 
 llm_response_contract:
   required_sections:
@@ -309,7 +292,7 @@ review_rubric:
     Controller invokes commands; commands call domain services; no domain logic
     in Controller.
   3_naming: >-
-    PascalCase + prefixes (gbl_/cls_/lcl_); PowerShell functions in Verb-Noun.
+    PascalCase; PowerShell functions in Verb-Noun.
   4_format: >-
     Explicit scopes; two blank lines between methods/functions; max line
     length; tidy imports.

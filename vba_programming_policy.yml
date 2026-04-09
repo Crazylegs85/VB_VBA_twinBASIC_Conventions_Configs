@@ -50,12 +50,12 @@ state_management:
         naming:
           udt_name: "TNameOfClass"
           state_var: "this"
-          dependency_prefix: "cls_"
         guidance:
           - "Prefer keeping policy-free helpers outside the UDT to avoid accidental copying."
           - "Initialize defaults in `Class_Initialize`; set injected dependencies in an `Init(...)` method."
     enforcement:
       - "Every class uses a `this` state (UDT)."
+      - "Every module uses a `this` state (UDT)."
       - "Dependencies are injected via `Init(...)` or setters; avoid hidden globals."
     example_value_fields: ["RunDate As Date", "Delimiter As String", "RowsProcessed As Long"]
     example_object_deps: ["Logger As ILogger", "WorkbookIO As IWorkbookIO"]
@@ -103,19 +103,11 @@ naming:
     private_fields: "camelCase_or_prefixed"
     modules_namespaces: "PascalCase"
   scope_prefixes:
-    global: "gbl_"
-    class: "cls_"
-    module: "mdl_"
-    procedure_local: "lcl_"
     interface: "I"
     command: "Cmd"
     factory: "Factory"
     controller: "Controller"
   examples:
-    - "gbl_ReportName"
-    - "cls_ReportName"
-    - "lcl_ReportName"
-    - "mdl_ReusableReference"
     - "IWorkbookIO"
     - "CmdTransformGL"
     - "GLProcessingController"
